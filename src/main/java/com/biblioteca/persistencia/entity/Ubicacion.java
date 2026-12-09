@@ -6,22 +6,30 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "ubicacion")
+@Table(
+    name = "ubicacion",
+    uniqueConstraints = @UniqueConstraint(columnNames = {"estante", "posicion"})
+)
 public class Ubicacion {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "estante", nullable = false)
     private String estante;
+
+    @Column(name = "posicion", nullable = false)
     private String posicion;
 
     @OneToMany(mappedBy = "ubicacion", cascade = CascadeType.ALL)

@@ -24,16 +24,17 @@ public class Ejemplar {
     @Id
     @GeneratedValue(strategy=GenerationType.IDENTITY)
     private Long id;
-    @Column(name = "codigo_ejemplar")
+    @Column(name = "codigo_ejemplar", nullable = false, unique = true)
     private String codigoEjemplar;
     @Enumerated(EnumType.STRING)
+    @Column(name = "estado", nullable = false)
     private EstadoEjemplar estado=EstadoEjemplar.DISPONIBLE;
-    @ManyToOne
-    @JoinColumn(name = "ubicacion_id")
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "ubicacion_id", nullable = false)
     @JsonIgnoreProperties({"ejemplares"})
     private Ubicacion ubicacion;
-    @ManyToOne
-    @JoinColumn(name="libro_id")
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "libro_id", nullable = false)
     @JsonIgnoreProperties({"ejemplares"})
     private Libro libro;
     @OneToMany(mappedBy="ejemplar", cascade=CascadeType.ALL)

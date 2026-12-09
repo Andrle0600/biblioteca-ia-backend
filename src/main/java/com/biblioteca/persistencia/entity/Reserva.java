@@ -7,6 +7,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -26,23 +27,26 @@ public class Reserva {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
     @JsonIgnoreProperties({"password", "enabled", "roles", "reservas"})
     private User user;
 
-    @ManyToOne
-    @JoinColumn(name = "ejemplar_id")
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "ejemplar_id", nullable = false)
     @JsonIgnoreProperties({"reservas"}) 
     private Ejemplar ejemplar;
 
+    @Column(name = "fecha_reserva", nullable = false)
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private LocalDateTime fecha_reserva;
+    private LocalDateTime fechaReserva;
 
+    @Column(name = "fecha_entrega")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private LocalDateTime fecha_entrega = null;
+    private LocalDateTime fechaEntrega = null;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "estado", nullable = false)
     private EstadoReservaLibro estado = EstadoReservaLibro.PENDIENTE;
 
     @OneToOne(mappedBy = "reserva", cascade = CascadeType.ALL)
@@ -77,19 +81,19 @@ public class Reserva {
     }
 
     public LocalDateTime getFechaReserva() {
-        return fecha_reserva;
+        return fechaReserva;
     }
 
-    public void setFechaReserva(LocalDateTime fecha_reserva) {
-        this.fecha_reserva = fecha_reserva;
+    public void setFechaReserva(LocalDateTime fechaReserva) {
+        this.fechaReserva = fechaReserva;
     }
 
     public LocalDateTime getFechaEntrega() {
-        return fecha_entrega;
+        return fechaEntrega;
     }
 
-    public void setFechaEntrega(LocalDateTime fecha_entrega) {
-        this.fecha_entrega = fecha_entrega;
+    public void setFechaEntrega(LocalDateTime fechaEntrega) {
+        this.fechaEntrega = fechaEntrega;
     }
 
     public EstadoReservaLibro getEstado() {

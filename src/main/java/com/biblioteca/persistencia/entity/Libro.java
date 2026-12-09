@@ -22,6 +22,7 @@ public class Libro {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "titulo", nullable = false)
     private String titulo;
     private String autor;
     private String isbn;

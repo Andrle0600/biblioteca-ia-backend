@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -34,6 +35,10 @@ public class Devolucion {
 
     @Column(name = "conforme")
     private Boolean conforme;
+
+    @OneToOne(mappedBy = "devolucion", cascade = CascadeType.ALL)
+    @JsonIgnoreProperties({"devolucion"})
+    private Danio danio;
 
     public Devolucion() {
     }
@@ -68,5 +73,13 @@ public class Devolucion {
 
     public void setConforme(Boolean conforme) {
         this.conforme = conforme;
+    }
+
+    public Danio getDanio() {
+        return danio;
+    }
+
+    public void setDanio(Danio danio) {
+        this.danio = danio;
     }
 }
