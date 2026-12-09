@@ -3,6 +3,7 @@ package com.biblioteca.persistencia.entity;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -38,7 +39,7 @@ public class Ejemplar {
     @JsonIgnoreProperties({"ejemplares"})
     private Libro libro;
     @OneToMany(mappedBy="ejemplar", cascade=CascadeType.ALL)
-    @JsonIgnoreProperties({"ejemplar", "user"})
+    @JsonIgnore
     private List<Reserva> reservas=new ArrayList<>();
 
 
