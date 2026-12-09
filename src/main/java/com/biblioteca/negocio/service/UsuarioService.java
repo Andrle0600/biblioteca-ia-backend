@@ -38,6 +38,10 @@ public class UsuarioService {
         return userRepository.findByDni(dni);
     }
 
+    public Optional<User> buscarPorUsername(String username) {
+        return userRepository.findByUsername(username);
+    }
+
     public boolean esAptoParaReserva(Long usuarioId) {
         return userRepository.findById(usuarioId)
                 .map(user -> user.isEnabled() && !sancionService.tieneSancionPendiente(usuarioId))

@@ -23,19 +23,11 @@ public class UbicacionService {
         return ubicacionRepository.findById(id);
     }
 
-    /**
-     * @deprecated Ubicacion es un catálogo predefinido; se mantiene temporalmente para UbicacionApiController.
-     */
-    @Deprecated
     public Ubicacion guardarUbicacion(Ubicacion ubicacion) {
-        throw new UnsupportedOperationException("El catálogo de ubicaciones es predefinido y no permite altas ni ediciones");
+        return ubicacionRepository.save(ubicacion);
     }
 
-    /**
-     * @deprecated Ubicacion es un catálogo predefinido; se mantiene temporalmente para UbicacionApiController.
-     */
-    @Deprecated
     public void eliminarUbicacion(Long id) {
-        throw new UnsupportedOperationException("El catálogo de ubicaciones es predefinido y no permite eliminaciones");
+        ubicacionRepository.deleteById(id);
     }
 }

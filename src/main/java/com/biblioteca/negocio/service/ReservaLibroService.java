@@ -21,7 +21,7 @@ import com.biblioteca.persistencia.repository.UserRepository;
 @Service
 public class ReservaLibroService {
 
-    private static final long PLAZO_PRESTAMO_DIAS = 7L;
+    private static final long PLAZO_PRESTAMO_DIAS = 14L;
     private static final List<EstadoReservaLibro> ESTADOS_ACTIVOS = List.of(
             EstadoReservaLibro.PENDIENTE,
             EstadoReservaLibro.ENTREGADO,

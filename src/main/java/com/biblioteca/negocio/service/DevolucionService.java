@@ -20,6 +20,7 @@ import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 @Service
 public class DevolucionService {
 
+    private static final long PLAZO_PRESTAMO_DIAS = 14L;
     private static final List<EstadoReservaLibro> ESTADOS_DEVOLVIBLES = List.of(
             EstadoReservaLibro.ENTREGADO,
             EstadoReservaLibro.CON_RETRASO
@@ -50,6 +51,11 @@ public class DevolucionService {
 
     public List<Devolucion> listarDevolucionesPendientes() {
         return devolucionRepository.findByFechaDevolucionIsNull();
+    }
+
+    public List<Devolucion> listarDevolucionesAtrasadas() {
+        LocalDateTime fechaLimite = LocalDateTime.now().minusDays(PLAZO_PRESTAMO_DIAS);
+        return devolucionRepository.buscarDevolucionesAtrasadas(fechaLimite, ESTADOS_DEVOLVIBLES);
     }
 
     public Optional<Devolucion> buscarPorReservaId(Long reservaId) {
