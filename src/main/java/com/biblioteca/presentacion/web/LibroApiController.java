@@ -46,6 +46,13 @@ public class LibroApiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/slug/{slug}")
+    public ResponseEntity<Libro> obtenerLibroPorSlug(@PathVariable String slug) {
+        return libroService.buscarPorSlug(slug)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Libro> crearLibro(@RequestBody Libro libro) {
@@ -56,8 +63,11 @@ public class LibroApiController {
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Libro> actualizarLibro(@PathVariable Long id, @RequestBody Libro libro) {
-        if (!libro.getId().equals(id)) {
+        if (libro.getId() == null || !libro.getId().equals(id)) {
             return ResponseEntity.badRequest().build();
+        }
+        if (libroService.buscarLibroPorId(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
         }
         Libro libroActualizado = libroService.guardarLibro(libro);
         return ResponseEntity.ok(libroActualizado);
