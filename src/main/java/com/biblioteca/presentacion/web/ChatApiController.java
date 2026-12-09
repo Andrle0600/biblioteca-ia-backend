@@ -45,7 +45,7 @@ public class ChatApiController {
             ChatResponse respuesta = chatbotService.conversar(usuario, mensaje);
             return ResponseEntity.ok(respuesta);
         } catch (IllegalStateException e) {
-            // Errores de la API de Gemini (configuración, HTTP o respuesta vacía)
+            // Errores del proveedor de IA (configuración, HTTP o respuesta vacía)
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body("Error del asistente de IA: " + e.getMessage());
         } catch (Exception e) {

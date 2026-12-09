@@ -1,6 +1,7 @@
 package com.biblioteca;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,13 +18,20 @@ public class BibliotecaApplication {
 	}
 
 	/**
-	 * Carga el archivo .env de la raiz del proyecto (si existe) como propiedades
+	 * Carga el archivo .env de la raiz del backend (si existe) como propiedades
 	 * del sistema, para no tener que configurar variables de entorno a mano en
 	 * desarrollo. Las variables de entorno reales tienen prioridad sobre el archivo.
 	 */
 	private static void cargarEnvLocal() {
-		Path envFile = Path.of(".env");
-		if (!Files.exists(envFile)) {
+		Path ubicacionAplicacion;
+		try {
+			ubicacionAplicacion = Path.of(BibliotecaApplication.class.getProtectionDomain()
+					.getCodeSource().getLocation().toURI());
+		} catch (URISyntaxException e) {
+			throw new IllegalStateException("No se pudo localizar el directorio del backend", e);
+		}
+		Path envFile = localizarEnvLocal(Path.of("").toAbsolutePath(), ubicacionAplicacion);
+		if (envFile == null) {
 			return;
 		}
 		try (var reader = Files.newBufferedReader(envFile, StandardCharsets.UTF_8)) {
@@ -49,6 +57,27 @@ public class BibliotecaApplication {
 		} catch (IOException e) {
 			// Archivo .env ilegible: se ignora silenciosamente
 		}
+	}
+
+	/** También encuentra el .env si el IDE arranca desde la carpeta que contiene ambos proyectos. */
+	static Path localizarEnvLocal(Path directorioTrabajo, Path ubicacionAplicacion) {
+		Path envTrabajo = directorioTrabajo.resolve(".env");
+		if (Files.isRegularFile(envTrabajo)) {
+			return envTrabajo;
+		}
+		Path directorioAplicacion = Files.isDirectory(ubicacionAplicacion)
+				? ubicacionAplicacion : ubicacionAplicacion.getParent();
+		if (directorioAplicacion == null) {
+			return null;
+		}
+		if (directorioAplicacion.endsWith(Path.of("target", "classes"))) {
+			directorioAplicacion = directorioAplicacion.getParent().getParent();
+		} else if (directorioAplicacion.getFileName() != null
+				&& directorioAplicacion.getFileName().toString().equals("target")) {
+			directorioAplicacion = directorioAplicacion.getParent();
+		}
+		Path envAplicacion = directorioAplicacion.resolve(".env");
+		return Files.isRegularFile(envAplicacion) ? envAplicacion : null;
 	}
 
 }

@@ -28,9 +28,8 @@ import com.biblioteca.presentacion.dto.LibroSugeridoDto;
 
 /**
  * Chatbot de recomendación de libros.
- * Flujo: embedding del mensaje + perfil vectorial del usuario (historial de reservas)
- * -> búsqueda por similitud coseno en libro_vector (pgvector)
- * -> respuesta generada por Gemini con los candidatos como contexto
+ * Flujo: embeddings de Gemini, búsqueda en el catálogo real con pgvector
+ * -> respuesta generada por Gemini con el historial de reservas
  * -> persistencia de la conversación en chat_interaccion.
  */
 @Service
@@ -56,14 +55,11 @@ public class ChatbotService {
     @Autowired
     private GeminiService geminiService;
 
-    @Autowired
-    private LlmChatService llmChatService;
-
     /** Peso del mensaje actual frente al perfil del usuario al combinar vectores (0 a 1). */
     @Value("${chatbot.peso.mensaje:0.6}")
     private double pesoMensaje;
 
-    /** Cantidad de libros candidatos que se recuperan por similitud. */
+    /** Cantidad máxima de libros candidatos enviados al proveedor de chat. */
     @Value("${chatbot.candidatos:6}")
     private int numCandidatos;
 
@@ -91,23 +87,10 @@ public class ChatbotService {
         // Se guarda el mensaje del usuario
         chatRepository.save(new ChatInteraccion(usuario, ChatInteraccion.ROL_USUARIO, mensaje));
 
-        // Embedding del mensaje, combinado con el perfil vectorial del usuario
-        float[] vectorMensaje = geminiService.generarEmbedding(mensaje, GeminiService.TASK_RETRIEVAL_QUERY);
-        float[] perfil = perfilVectorStore.obtenerPorUsuario(usuario.getId());
-        float[] consulta = (perfil != null)
-                ? VectorUtils.combinar(vectorMensaje, perfil, pesoMensaje)
-                : vectorMensaje;
-
-        // Candidatos: similares al mensaje+perfil, no leídos y con ejemplares disponibles
-        // (con degradación progresiva si no hay resultados)
-        List<LibroVectorStore.LibroSimilar> candidatos = libroVectorStore.buscarSimilares(
-                consulta, numCandidatos, new ArrayList<>(librosYaReservados), true);
-        if (candidatos.isEmpty()) {
-            candidatos = libroVectorStore.buscarSimilares(
-                    consulta, numCandidatos, new ArrayList<>(librosYaReservados), false);
-        }
-        if (candidatos.isEmpty()) {
-            candidatos = libroVectorStore.buscarSimilares(consulta, numCandidatos, List.of(), false);
+        List<LibroVectorStore.LibroSimilar> candidatos = buscarConEmbeddings(usuario, mensaje, librosYaReservados);
+        if (candidatos.isEmpty() && libroRepository.count() > 0) {
+            throw new IllegalStateException("El catálogo aún no tiene embeddings disponibles. "
+                    + "Un administrador debe ejecutar POST /api/chat/embeddings/regenerar con una clave válida de Gemini.");
         }
 
         // Instrucción de sistema con el catálogo de candidatos y el historial de lecturas
@@ -117,19 +100,19 @@ public class ChatbotService {
         // Solo se incluyen intercambios completos (usuario -> asistente): los mensajes
         // de usuario sin respuesta del asistente se omiten para no confundir al modelo
         // con roles consecutivos iguales.
-        List<LlmChatService.MensajeChat> historialChat = new ArrayList<>();
+        List<GeminiService.MensajeChat> historialChat = new ArrayList<>();
         for (int i = 0; i < recientes.size(); i++) {
             ChatInteraccion actual = recientes.get(i);
             if (ChatInteraccion.ROL_USUARIO.equals(actual.getRolMensaje())
                     && i + 1 < recientes.size()
                     && ChatInteraccion.ROL_ASISTENTE.equals(recientes.get(i + 1).getRolMensaje())) {
-                historialChat.add(new LlmChatService.MensajeChat("user", actual.getContenido()));
-                historialChat.add(new LlmChatService.MensajeChat("model", recientes.get(i + 1).getContenido()));
+                historialChat.add(new GeminiService.MensajeChat("user", actual.getContenido()));
+                historialChat.add(new GeminiService.MensajeChat("model", recientes.get(i + 1).getContenido()));
             }
         }
-        historialChat.add(new LlmChatService.MensajeChat("user", mensaje));
+        historialChat.add(new GeminiService.MensajeChat("user", mensaje));
 
-        String respuesta = llmChatService.generarRespuestaChat(sistema, historialChat);
+        String respuesta = geminiService.generarRespuestaChat(sistema, historialChat);
 
         // Se guarda la respuesta del asistente
         chatRepository.save(new ChatInteraccion(usuario, ChatInteraccion.ROL_ASISTENTE, respuesta));
@@ -140,6 +123,20 @@ public class ChatbotService {
                     candidato.genero(), candidato.similitud()));
         }
         return new ChatResponse(respuesta, sugeridos);
+    }
+
+    private List<LibroVectorStore.LibroSimilar> buscarConEmbeddings(User usuario, String mensaje, Set<Long> librosLeidos) {
+        float[] vectorMensaje = geminiService.generarEmbedding(mensaje, GeminiService.TASK_RETRIEVAL_QUERY);
+        float[] perfil = perfilVectorStore.obtenerPorUsuario(usuario.getId());
+        float[] consulta = perfil == null ? vectorMensaje : VectorUtils.combinar(vectorMensaje, perfil, pesoMensaje);
+        List<LibroVectorStore.LibroSimilar> candidatos = libroVectorStore.buscarSimilares(
+                consulta, numCandidatos, new ArrayList<>(librosLeidos), true);
+        if (candidatos.isEmpty()) {
+            candidatos = libroVectorStore.buscarSimilares(consulta, numCandidatos, new ArrayList<>(librosLeidos), false);
+        }
+        return candidatos.isEmpty()
+                ? libroVectorStore.buscarSimilares(consulta, numCandidatos, List.of(), false)
+                : candidatos;
     }
 
     /** Devuelve los últimos mensajes del chat del usuario, en orden cronológico. */
@@ -179,6 +176,7 @@ public class ChatbotService {
         sb.append("- Recomienda ÚNICAMENTE libros de la lista de candidatos. Nunca inventes títulos ni autores.\n");
         sb.append("- Menciona el título y el autor, y explica brevemente por qué encaja con lo que pide el usuario y su historial.\n");
         sb.append("- Si ningún candidato encaja, dilo con honestidad y sugiere el más cercano de la lista.\n");
+        sb.append("- Si la lista de candidatos está vacía, indica que no hay libros para recomendar; no inventes ninguno.\n");
 
         sb.append("\nHistorial de lecturas del usuario: ");
         sb.append(titulosLeidos.isEmpty() ? "sin reservas previas" : String.join(", ", titulosLeidos));
