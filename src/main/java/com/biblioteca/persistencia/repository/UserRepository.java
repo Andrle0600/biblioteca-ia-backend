@@ -25,4 +25,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
            "LOWER(u.username) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
            "u.dni LIKE CONCAT('%', :q, '%')")
     List<User> buscarUsuarios(@Param("q") String q);
+
+    Optional<User> findByDni(String dni);
+
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name = 'ROLE_USER'")
+    List<User> listarLectores();
+
+    @Query("""
+        SELECT DISTINCT u FROM User u
+        JOIN u.roles r
+        WHERE r.name = 'ROLE_USER'
+          AND (
+            LOWER(u.nombres) LIKE LOWER(CONCAT('%', :q, '%'))
+            OR LOWER(u.apellidos) LIKE LOWER(CONCAT('%', :q, '%'))
+            OR u.dni LIKE CONCAT('%', :q, '%')
+          )
+    """)
+    List<User> buscarLectores(@Param("q") String q);
 }

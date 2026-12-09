@@ -2,6 +2,7 @@
 package com.biblioteca.persistencia.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,8 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
 
     List<Reserva> findByEstado(EstadoReservaLibro estado);
 
+    List<Reserva> findByEstadoIn(Collection<EstadoReservaLibro> estados);
+
     List<Reserva> findByUser(User user);
 
     List<Reserva> findTop10ByOrderByFechaReservaDesc();
@@ -24,7 +27,7 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
     @Query("""
     SELECT r FROM Reserva r
     JOIN r.devolucion d
-    WHERE r.fecha_entrega < :fechaLimite
+    WHERE r.fechaEntrega < :fechaLimite
     AND d.fechaDevolucion IS NULL
     AND r.estado = :estado
     """)
@@ -33,6 +36,26 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
         @Param("estado") EstadoReservaLibro estado
     );
 
+    @Query("""
+    SELECT r FROM Reserva r
+    JOIN r.user u
+    WHERE r.estado = com.biblioteca.persistencia.entity.EstadoReservaLibro.PENDIENTE
+      AND (
+        LOWER(u.nombres) LIKE LOWER(CONCAT('%', :q, '%'))
+        OR LOWER(u.apellidos) LIKE LOWER(CONCAT('%', :q, '%'))
+        OR u.dni LIKE CONCAT('%', :q, '%')
+      )
+    """)
+    List<Reserva> buscarPendientesPorLector(@Param("q") String q);
+
+    boolean existsByUserIdAndEstadoIn(Long userId, Collection<EstadoReservaLibro> estados);
+
+    boolean existsByEjemplarIdAndEstadoIn(Long ejemplarId, Collection<EstadoReservaLibro> estados);
+
+    /**
+     * @deprecated Excluye reservas PENDIENTE que aún no tienen Devolucion; migrar en ReservaLibroService a findByEstado / findByEstadoIn.
+     */
+    @Deprecated
     List<Reserva> findByDevolucionFechaDevolucionIsNull();
 
     Optional<Reserva> findByEjemplarCodigoEjemplarAndEstadoIn(

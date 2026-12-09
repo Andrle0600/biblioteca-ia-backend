@@ -1,6 +1,7 @@
 package com.biblioteca.persistencia.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -17,4 +18,10 @@ public interface EjemplarRepository extends JpaRepository<Ejemplar, Long> {
     List<Ejemplar> findByLibroAndEstado(Libro libro, EstadoEjemplar estado);
 
     boolean existsByLibroAndEstado(Libro libro, EstadoEjemplar estado);
+
+    Optional<Ejemplar> findByCodigoEjemplar(String codigoEjemplar);
+
+    boolean existsByCodigoEjemplar(String codigoEjemplar);
+
+    List<Ejemplar> findByLibroIdOrderByIdAsc(Long libroId);
 }
