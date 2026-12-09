@@ -14,7 +14,8 @@ import com.biblioteca.presentacion.dto.ApiErrorResponse;
         DevolucionApiController.class,
         DanioApiController.class,
         SancionApiController.class,
-        UsuarioApiController.class
+        UsuarioApiController.class,
+        ReporteApiController.class
 })
 public class ApiExceptionHandler {
 

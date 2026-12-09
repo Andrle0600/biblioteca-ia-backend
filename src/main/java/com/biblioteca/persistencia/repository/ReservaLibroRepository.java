@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
 import com.biblioteca.persistencia.entity.Reserva;
 import com.biblioteca.persistencia.entity.User;
+import com.biblioteca.presentacion.dto.ReportePrestamoDto;
 
 public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
 
@@ -67,5 +68,50 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
     Optional<Reserva> findByEjemplarCodigoEjemplarAndEstadoIn(
         String codigo,
         List<EstadoReservaLibro> estados
+    );
+
+    @Query("""
+    SELECT new com.biblioteca.presentacion.dto.ReportePrestamoDto(
+        u.nombres,
+        u.apellidos,
+        l.titulo,
+        r.estado,
+        r.fechaReserva,
+        r.fechaEntrega,
+        d.fechaDevolucion
+    )
+    FROM Reserva r
+    JOIN r.user u
+    JOIN r.ejemplar e
+    JOIN e.libro l
+    LEFT JOIN r.devolucion d
+    WHERE r.estado <> com.biblioteca.persistencia.entity.EstadoReservaLibro.PENDIENTE
+    ORDER BY r.id ASC
+    """)
+    List<ReportePrestamoDto> obtenerDatosReportePrestamos();
+
+    @Query("""
+    SELECT new com.biblioteca.presentacion.dto.ReportePrestamoDto(
+        u.nombres,
+        u.apellidos,
+        l.titulo,
+        r.estado,
+        r.fechaReserva,
+        r.fechaEntrega,
+        d.fechaDevolucion
+    )
+    FROM Reserva r
+    JOIN r.user u
+    JOIN r.ejemplar e
+    JOIN e.libro l
+    LEFT JOIN r.devolucion d
+    WHERE r.estado <> com.biblioteca.persistencia.entity.EstadoReservaLibro.PENDIENTE
+      AND r.fechaReserva >= :desde
+      AND r.fechaReserva < :hastaExclusiva
+    ORDER BY r.id ASC
+    """)
+    List<ReportePrestamoDto> obtenerDatosReportePrestamosPorRango(
+        @Param("desde") LocalDateTime desde,
+        @Param("hastaExclusiva") LocalDateTime hastaExclusiva
     );
 }
