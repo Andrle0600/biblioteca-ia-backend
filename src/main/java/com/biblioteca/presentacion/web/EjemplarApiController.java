@@ -123,6 +123,14 @@ public class EjemplarApiController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/libro/{libroId}")
+    public ResponseEntity<List<Ejemplar>> obtenerEjemplaresPorLibro(@PathVariable Long libroId) {
+        if (libroService.buscarLibroPorId(libroId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(ejemplarService.listarPorLibroId(libroId));
+    }
+
     @GetMapping("/estados")
     public ResponseEntity<List<EstadoEjemplar>> obtenerEstadosEjemplar() {
         return ResponseEntity.ok(ejemplarService.getEstados());
@@ -130,7 +138,7 @@ public class EjemplarApiController {
 
     @GetMapping("/disponibles")
     public ResponseEntity<List<Ejemplar>> obtenerEjemplaresDisponibles() {
-        return ResponseEntity.ok(ejemplarService.listarEjemplaresDisponibles(ejemplarService.listarEjemplares()));
+        return ResponseEntity.ok(ejemplarService.listarEjemplaresDisponibles());
     }
 
     @GetMapping("/disponibles-por-libro/{libroId}")

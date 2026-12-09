@@ -22,17 +22,20 @@ public class Libro {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "titulo", nullable = false)
     private String titulo;
     private String autor;
     private String isbn;
     private String editorial;
     private String genero;
     private String descripcion;
-    private String imagen_url;
     @Column(unique = true)
     private String slug;
+    @Column(name = "imagen_url")
+    private String imagenUrl;
+    @Column(name = "fecha_publicacion")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private LocalDate fecha_publicacion;
+    private LocalDate fechaPublicacion;
     @OneToMany(mappedBy = "libro", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Ejemplar> ejemplares = new ArrayList<>();
 
@@ -88,11 +91,11 @@ public class Libro {
     }
 
     public LocalDate getFechaPublicacion() {
-        return fecha_publicacion;
+        return fechaPublicacion;
     }
 
-    public void setFechaPublicacion(LocalDate fecha_publicacion) {
-        this.fecha_publicacion = fecha_publicacion;
+    public void setFechaPublicacion(LocalDate fechaPublicacion) {
+        this.fechaPublicacion = fechaPublicacion;
     }
 
     public List<Ejemplar> getEjemplares() {
@@ -120,10 +123,10 @@ public class Libro {
     }
 
     public String getImagenUrl() {
-        return imagen_url;
+        return imagenUrl;
     }
 
     public void setImagenUrl(String imagenUrl) {
-        this.imagen_url = imagenUrl;
+        this.imagenUrl = imagenUrl;
     }
 }
