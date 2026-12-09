@@ -82,7 +82,7 @@ public class ReservasLibroApiController {
         }
     }
 
-    // Actualizar una reserva existente (Devolución)
+    /*// Actualizar una reserva existente (Devolución)
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('BIBLIOTECARIO', 'ADMIN')")
     public ResponseEntity<Reserva> actualizarReserva(@PathVariable Long id, @RequestBody Reserva reservaActualizada) {
@@ -91,5 +91,5 @@ public class ReservasLibroApiController {
         }
         Reserva actualizada = reservaService.devolverReserva(reservaActualizada);
         return ResponseEntity.ok(actualizada);
-    }
+    }*/
 }

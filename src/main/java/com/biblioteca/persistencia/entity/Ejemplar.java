@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -23,7 +24,8 @@ public class Ejemplar {
     @Id
     @GeneratedValue(strategy=GenerationType.IDENTITY)
     private Long id;
-    private String codigo_ejemplar;
+    @Column(name = "codigo_ejemplar")
+    private String codigoEjemplar;
     @Enumerated(EnumType.STRING)
     private EstadoEjemplar estado=EstadoEjemplar.DISPONIBLE;
     @ManyToOne
@@ -59,11 +61,11 @@ public class Ejemplar {
     }
 
     public String getCodigoEjemplar() {
-        return codigo_ejemplar;
+        return codigoEjemplar;
     }
 
-    public void setCodigoEjemplar(String codigo_ejemplar) {
-        this.codigo_ejemplar = codigo_ejemplar;
+    public void setCodigoEjemplar(String codigoEjemplar) {
+        this.codigoEjemplar = codigoEjemplar;
     }
 
     public Ubicacion getUbicacion() {

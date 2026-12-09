@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -14,6 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -38,13 +40,14 @@ public class Reserva {
     private LocalDateTime fecha_reserva;
 
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private LocalDateTime fecha_estimada_devolucion = null;
-
-    @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private LocalDateTime fecha_real_devolucion = null;
+    private LocalDateTime fecha_entrega = null;
 
     @Enumerated(EnumType.STRING)
     private EstadoReservaLibro estado = EstadoReservaLibro.PENDIENTE;
+
+    @OneToOne(mappedBy = "reserva", cascade = CascadeType.ALL)
+    @JsonIgnoreProperties({"reserva"})
+    private Devolucion devolucion;
 
     public Reserva() {
     }
@@ -81,20 +84,12 @@ public class Reserva {
         this.fecha_reserva = fecha_reserva;
     }
 
-    public LocalDateTime getFechaEstimadaDevolucion() {
-        return fecha_estimada_devolucion;
+    public LocalDateTime getFechaEntrega() {
+        return fecha_entrega;
     }
 
-    public void setFechaEstimadaDevolucion(LocalDateTime fecha_estimada_devolucion) {
-        this.fecha_estimada_devolucion = fecha_estimada_devolucion;
-    }
-
-    public LocalDateTime getFechaRealDevolucion() {
-        return fecha_real_devolucion;
-    }
-
-    public void setFechaRealDevolucion(LocalDateTime fecha_real_devolucion) {
-        this.fecha_real_devolucion = fecha_real_devolucion;
+    public void setFechaEntrega(LocalDateTime fecha_entrega) {
+        this.fecha_entrega = fecha_entrega;
     }
 
     public EstadoReservaLibro getEstado() {
@@ -103,6 +98,14 @@ public class Reserva {
 
     public void setEstado(EstadoReservaLibro estado) {
         this.estado = estado;
+    }
+
+    public Devolucion getDevolucion() {
+        return devolucion;
+    }
+
+    public void setDevolucion(Devolucion devolucion) {
+        this.devolucion = devolucion;
     }
 
 }

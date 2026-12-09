@@ -1,11 +1,13 @@
+
 package com.biblioteca.persistencia.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-
+import org.springframework.data.repository.query.Param;
 
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
 import com.biblioteca.persistencia.entity.Reserva;
@@ -21,15 +23,20 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
 
     @Query("""
     SELECT r FROM Reserva r
-    WHERE r.fechaEstimadaDevolucion < CURRENT_TIMESTAMP
-    AND r.fechaRealDevolucion IS NULL
-    AND r.estado = com.biblioteca.persistencia.entity.EstadoReservaLibro.PENDIENTE
+    JOIN r.devolucion d
+    WHERE r.fecha_entrega < :fechaLimite
+    AND d.fechaDevolucion IS NULL
+    AND r.estado = :estado
     """)
-    List<Reserva> buscarReservasRetrasadas();
+    List<Reserva> buscarReservasRetrasadas(
+        @Param("fechaLimite") LocalDateTime fechaLimite,
+        @Param("estado") EstadoReservaLibro estado
+    );
 
-    List<Reserva> findByfechaRealDevolucionIsNull();
+    List<Reserva> findByDevolucionFechaDevolucionIsNull();
 
-    Optional<Reserva> findByEjemplarCodigoEjemplarAndEstadoIn(String codigo, List<EstadoReservaLibro> estados);
-
-
+    Optional<Reserva> findByEjemplarCodigoEjemplarAndEstadoIn(
+        String codigo,
+        List<EstadoReservaLibro> estados
+    );
 }
