@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import tools.jackson.databind.JsonNode;
+import com.biblioteca.persistencia.vector.VectorUtils;
 
 /**
  * Cliente de la API de Google Gemini (Generative Language API).
@@ -28,11 +29,11 @@ public class GeminiService {
     @Value("${gemini.api-key:}")
     private String apiKey;
 
-    @Value("${gemini.chat.model:gemini-2.5-flash}")
+    @Value("${gemini.chat.model:gemini-3.5-flash-lite}")
     private String modeloChat;
 
     /** Modelo de respaldo si el principal esta saturado (503). Vacio = sin respaldo. */
-    @Value("${gemini.chat.fallback-model:gemini-3.1-flash-lite}")
+    @Value("${gemini.chat.fallback-model:}")
     private String modeloChatAlternativo;
 
     @Value("${gemini.embedding.model:gemini-embedding-001}")
@@ -41,8 +42,8 @@ public class GeminiService {
     @Value("${gemini.embedding.dimensions:1536}")
     private int dimensionesEmbedding;
 
-    /** Presupuesto de "thinking" del modelo de chat. 0 = desactivado (más rápido y sin truncados). Usa -1 para omitir la configuración. */
-    @Value("${gemini.thinking.budget:0}")
+    /** -1 omite thinkingBudget: los modelos recientes administran su razonamiento. */
+    @Value("${gemini.thinking.budget:-1}")
     private int thinkingBudget;
 
     /** Intentos ante errores transitorios de la API (503 alta demanda / 429 cuota). */
@@ -52,7 +53,11 @@ public class GeminiService {
     private final RestClient restClient;
 
     public GeminiService() {
-        this.restClient = RestClient.builder().baseUrl(BASE_URL).build();
+        this(RestClient.builder());
+    }
+
+    GeminiService(RestClient.Builder builder) {
+        this.restClient = builder.baseUrl(BASE_URL).build();
     }
 
     /** Mensaje de chat con rol de Gemini ("user" o "model"). */
@@ -78,11 +83,18 @@ public class GeminiService {
             throw new IllegalStateException("La respuesta de embeddings de Gemini no contiene valores");
         }
         JsonNode valores = respuesta.path("embedding").path("values");
+        if (!valores.isArray() || valores.isEmpty()
+                || (dimensionesEmbedding > 0 && valores.size() != dimensionesEmbedding)) {
+            throw new IllegalStateException("Gemini devolvió un embedding vacío o con dimensiones incompatibles");
+        }
         float[] vector = new float[valores.size()];
         for (int i = 0; i < valores.size(); i++) {
+            if (!valores.get(i).isNumber() || !Double.isFinite(valores.get(i).asDouble())) {
+                throw new IllegalStateException("Gemini devolvió un embedding con valores inválidos");
+            }
             vector[i] = (float) valores.get(i).asDouble();
         }
-        return vector;
+        return VectorUtils.normalizar(vector);
     }
 
     /**
@@ -106,10 +118,9 @@ public class GeminiService {
         body.put("contents", contenidos);
         Map<String, Object> generationConfig = new HashMap<>();
         generationConfig.put("temperature", 0.7);
-        generationConfig.put("maxOutputTokens", 1024);
+        generationConfig.put("maxOutputTokens", 4096);
         if (thinkingBudget >= 0) {
-            // Los modelos "thinking" gastan tokens de razonamiento en el mismo limite:
-            // con budget 0 responden mas rapido y sin respuestas truncadas.
+            // Ajuste opcional para modelos que admiten presupuestos numéricos.
             generationConfig.put("thinkingConfig", Map.of("thinkingBudget", thinkingBudget));
         }
         body.put("generationConfig", generationConfig);
@@ -136,7 +147,9 @@ public class GeminiService {
         StringBuilder texto = new StringBuilder();
         if (partes.isArray()) {
             for (JsonNode parte : partes) {
-                texto.append(parte.path("text").asText(""));
+                if (!parte.path("thought").asBoolean(false)) {
+                    texto.append(parte.path("text").asText(""));
+                }
             }
         }
         if (texto.toString().isBlank()) {
@@ -150,7 +163,6 @@ public class GeminiService {
      * transitorios (503 alta demanda, 429 cuota) con espera progresiva entre intentos.
      */
     private JsonNode postConReintentos(String uri, Map<String, Object> body, String operacion) {
-        RestClientResponseException ultimoError = null;
         for (int intento = 1; intento <= reintentos; intento++) {
             try {
                 return restClient.post()
