@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.biblioteca.persistencia.entity.Libro;
+import com.biblioteca.presentacion.dto.ReporteCatalogoLibroDto;
 
 public interface LibroRepository extends JpaRepository<Libro, Long> {
 
@@ -43,4 +44,21 @@ public interface LibroRepository extends JpaRepository<Libro, Long> {
         @Param("genero") String genero,
         Sort sort
     );
+
+    @Query("""
+    SELECT new com.biblioteca.presentacion.dto.ReporteCatalogoLibroDto(
+        l.titulo,
+        l.autor,
+        l.isbn,
+        l.genero,
+        l.editorial,
+        l.fechaPublicacion,
+        COUNT(e.id)
+    )
+    FROM Libro l
+    LEFT JOIN l.ejemplares e
+    GROUP BY l.id, l.titulo, l.autor, l.isbn, l.genero, l.editorial, l.fechaPublicacion
+    ORDER BY l.id ASC
+    """)
+    List<ReporteCatalogoLibroDto> obtenerDatosReporteCatalogoLibros();
 }

@@ -40,12 +40,32 @@ public class ReporteApiController {
     @Autowired
     private ReporteService reporteService;
 
+    @GetMapping("/catalogo-libros")
+    public ResponseEntity<byte[]> descargarReporteCatalogoLibros() {
+        byte[] contenido = reporteService.generarReporteCatalogoLibros();
+        return construirRespuestaExcel(contenido, "Catálogo de libros.xlsx");
+    }
+
+    @GetMapping("/ejemplares")
+    public ResponseEntity<byte[]> descargarReporteEjemplares() {
+        byte[] contenido = reporteService.generarReporteEjemplares();
+        return construirRespuestaExcel(contenido, "Ejemplares.xlsx");
+    }
+
     @GetMapping("/prestamos")
     public ResponseEntity<byte[]> descargarReportePrestamos(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
         byte[] contenido = reporteService.generarReportePrestamos(desde, hasta);
         return construirRespuestaExcel(contenido, "Préstamos.xlsx");
+    }
+
+    @GetMapping("/devoluciones")
+    public ResponseEntity<byte[]> descargarReporteDevoluciones(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        byte[] contenido = reporteService.generarReporteDevoluciones(desde, hasta);
+        return construirRespuestaExcel(contenido, "Devoluciones.xlsx");
     }
 
     private ResponseEntity<byte[]> construirRespuestaExcel(byte[] contenido, String nombreArchivo) {
