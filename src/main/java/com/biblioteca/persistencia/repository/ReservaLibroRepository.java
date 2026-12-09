@@ -22,6 +22,10 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
 
     List<Reserva> findByUser(User user);
 
+    List<Reserva> findByUserIdOrderByFechaReservaDesc(Long userId);
+
+    List<Reserva> findByUserIdAndEstado(Long userId, EstadoReservaLibro estado);
+
     List<Reserva> findTop10ByOrderByFechaReservaDesc();
 
     @Query("""
@@ -51,6 +55,8 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
     boolean existsByUserIdAndEstadoIn(Long userId, Collection<EstadoReservaLibro> estados);
 
     boolean existsByEjemplarIdAndEstadoIn(Long ejemplarId, Collection<EstadoReservaLibro> estados);
+
+    boolean existsByEjemplarLibroIdAndEstadoIn(Long libroId, Collection<EstadoReservaLibro> estados);
 
     /**
      * @deprecated Excluye reservas PENDIENTE que aún no tienen Devolucion; migrar en ReservaLibroService a findByEstado / findByEstadoIn.

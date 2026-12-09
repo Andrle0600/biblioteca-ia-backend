@@ -9,13 +9,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.biblioteca.persistencia.entity.Devolucion;
 import com.biblioteca.persistencia.entity.Ejemplar;
 import com.biblioteca.persistencia.entity.EstadoEjemplar;
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
 import com.biblioteca.persistencia.entity.Reserva;
 import com.biblioteca.persistencia.entity.User;
-import com.biblioteca.persistencia.repository.DevolucionRepository;
 import com.biblioteca.persistencia.repository.EjemplarRepository;
 import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 import com.biblioteca.persistencia.repository.UserRepository;
@@ -24,12 +22,21 @@ import com.biblioteca.persistencia.repository.UserRepository;
 public class ReservaLibroService {
 
     private static final long PLAZO_PRESTAMO_DIAS = 7L;
+    private static final List<EstadoReservaLibro> ESTADOS_ACTIVOS = List.of(
+            EstadoReservaLibro.PENDIENTE,
+            EstadoReservaLibro.ENTREGADO,
+            EstadoReservaLibro.CON_RETRASO
+    );
+    private static final List<EstadoReservaLibro> ESTADOS_ENTREGADOS = List.of(
+            EstadoReservaLibro.ENTREGADO,
+            EstadoReservaLibro.CON_RETRASO
+    );
 
     @Autowired
     private ReservaLibroRepository reservaRepository;
 
     @Autowired
-    private DevolucionRepository devolucionRepository;
+    private DevolucionService devolucionService;
 
     @Autowired
     private UserRepository userRepository;
@@ -38,45 +45,89 @@ public class ReservaLibroService {
     private EjemplarRepository ejemplarRepository;
 
     @Autowired
+    private SancionService sancionService;
+
+    @Autowired
     private PerfilVectorService perfilVectorService;
 
     public List<Reserva> listarReservas() {
         return reservaRepository.findAll();
     }
 
-    public Reserva guardarReserva(Reserva reserva) {
-        return reservaRepository.save(reserva);
+    public Optional<Reserva> buscarPorId(Long id) {
+        return reservaRepository.findById(id);
     }
 
+    public List<Reserva> listarReservasPorUsuario(Long usuarioId) {
+        return reservaRepository.findByUserIdOrderByFechaReservaDesc(usuarioId);
+    }
+
+    @Transactional
     public Reserva crearReserva(Long usuarioId, Long ejemplarId, LocalDate fechaRecojo) {
-    User usuario = userRepository.findById(usuarioId).orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-    Ejemplar ejemplar = ejemplarRepository.findById(ejemplarId).orElseThrow(() -> new RuntimeException("Ejemplar no encontrado"));
+        if (fechaRecojo == null) {
+            throw new IllegalArgumentException("La fecha de recojo es obligatoria");
+        }
+        if (fechaRecojo.isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("La fecha de recojo no puede ser anterior a hoy");
+        }
 
-    ejemplar.setEstado(EstadoEjemplar.RESERVADO);
-    ejemplarRepository.save(ejemplar);
+        User usuario = userRepository.findById(usuarioId)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-    Reserva reserva = new Reserva();
-    reserva.setUser(usuario);
-    reserva.setEjemplar(ejemplar);
-    LocalDateTime fechaInicio = fechaRecojo.atStartOfDay();
-    reserva.setFechaReserva(fechaInicio);
-    reserva.setEstado(EstadoReservaLibro.PENDIENTE);
+        if (!usuario.isEnabled()) {
+            throw new IllegalStateException("El usuario no está habilitado para solicitar reservas");
+        }
+        if (sancionService.tieneSancionPendiente(usuarioId)) {
+            throw new IllegalStateException("El usuario tiene una sanción pendiente");
+        }
+        if (reservaRepository.existsByUserIdAndEstadoIn(usuarioId, ESTADOS_ACTIVOS)) {
+            throw new IllegalStateException("El usuario ya tiene una reserva o préstamo activo");
+        }
 
-    Reserva guardada = reservaRepository.save(reserva);
+        Ejemplar ejemplar = ejemplarRepository.findById(ejemplarId)
+                .orElseThrow(() -> new RuntimeException("Ejemplar no encontrado"));
 
-    // Actualizar el perfil vectorial del usuario con el libro recién reservado.
-    // Si falla (p. ej. el libro aún no tiene embedding), no debe romper la reserva.
-    try {
-        perfilVectorService.actualizarPerfil(usuario);
-    } catch (Exception e) {
-        // El perfil vectorial es opcional para el flujo de reservas
+        if (ejemplar.getEstado() != EstadoEjemplar.DISPONIBLE
+                || reservaRepository.existsByEjemplarIdAndEstadoIn(ejemplarId, ESTADOS_ACTIVOS)) {
+            throw new IllegalStateException("El ejemplar no está disponible para reservar");
+        }
+
+        ejemplar.setEstado(EstadoEjemplar.RESERVADO);
+        ejemplarRepository.save(ejemplar);
+
+        Reserva reserva = new Reserva();
+        reserva.setUser(usuario);
+        reserva.setEjemplar(ejemplar);
+        reserva.setFechaReserva(fechaRecojo.atStartOfDay());
+        reserva.setFechaEntrega(null);
+        reserva.setEstado(EstadoReservaLibro.PENDIENTE);
+
+        Reserva guardada = reservaRepository.save(reserva);
+
+        // Actualizar el perfil vectorial del usuario con el libro recién reservado.
+        // Si falla (p. ej. el libro aún no tiene embedding), no debe romper la reserva.
+        try {
+            perfilVectorService.actualizarPerfil(usuario);
+        } catch (Exception e) {
+            // El perfil vectorial es opcional para el flujo de reservas
+        }
+
+        return guardada;
     }
-
-    return guardada;
-}
 
     public List<Reserva> listarReservasPendientes() {
-        return reservaRepository.findByDevolucionFechaDevolucionIsNull();
+        return reservaRepository.findByEstado(EstadoReservaLibro.PENDIENTE);
+    }
+
+    public List<Reserva> buscarReservasPendientesPorLector(String termino) {
+        if (termino == null || termino.isBlank()) {
+            return listarReservasPendientes();
+        }
+        return reservaRepository.buscarPendientesPorLector(termino.trim());
+    }
+
+    public List<Reserva> listarReservasEntregadas() {
+        return reservaRepository.findByEstadoIn(ESTADOS_ENTREGADOS);
     }
 
     public List<Reserva> listarReservasRetrasadas() {
@@ -95,26 +146,30 @@ public class ReservaLibroService {
         if (reserva.getEstado() != EstadoReservaLibro.PENDIENTE) {
             throw new IllegalStateException("Solo se puede entregar una reserva en estado PENDIENTE");
         }
-        if (reserva.getDevolucion() != null || devolucionRepository.findByReservaId(reservaId).isPresent()) {
-            throw new IllegalStateException("La reserva ya tiene una devolución asociada");
+
+        User usuario = reserva.getUser();
+        if (usuario == null || !usuario.isEnabled()) {
+            throw new IllegalStateException("El usuario no está habilitado para recibir el ejemplar");
+        }
+        if (sancionService.tieneSancionPendiente(usuario.getId())) {
+            throw new IllegalStateException("El usuario tiene una sanción pendiente");
+        }
+
+        Ejemplar ejemplar = reserva.getEjemplar();
+        if (ejemplar == null || ejemplar.getEstado() != EstadoEjemplar.RESERVADO) {
+            throw new IllegalStateException("El ejemplar no se encuentra en estado RESERVADO");
         }
 
         reserva.setEstado(EstadoReservaLibro.ENTREGADO);
         reserva.setFechaEntrega(LocalDateTime.now());
 
-        Ejemplar ejemplar = reserva.getEjemplar();
-        if (ejemplar != null) {
-            ejemplar.setEstado(EstadoEjemplar.PRESTADO);
-            ejemplarRepository.save(ejemplar);
-        }
+        ejemplar.setEstado(EstadoEjemplar.PRESTADO);
+        ejemplarRepository.save(ejemplar);
 
-        Devolucion devolucion = new Devolucion();
-        devolucion.setReserva(reserva);
-        devolucion.setFechaDevolucion(null);
-        devolucion.setConforme(null);
-        reserva.setDevolucion(devolucion);
+        Reserva guardada = reservaRepository.save(reserva);
+        devolucionService.abrirParaReserva(guardada);
 
-        return reservaRepository.save(reserva);
+        return guardada;
     }
 
     @Transactional
@@ -124,6 +179,9 @@ public class ReservaLibroService {
 
         if (reserva.getEstado() != EstadoReservaLibro.PENDIENTE) {
             throw new IllegalStateException("Solo se puede cancelar una reserva en estado PENDIENTE");
+        }
+        if (reserva.getDevolucion() != null || devolucionService.buscarPorReservaId(reservaId).isPresent()) {
+            throw new IllegalStateException("Una reserva con devolución asociada no puede cancelarse");
         }
 
         reserva.setEstado(EstadoReservaLibro.CANCELADO);
@@ -138,53 +196,19 @@ public class ReservaLibroService {
     }
 
     @Transactional
-    public Devolucion registrarDevolucion(Long reservaId, boolean conforme) {
-        Reserva reserva = reservaRepository.findById(reservaId)
-                .orElseThrow(() -> new RuntimeException("Reserva no encontrada"));
-
-        if (reserva.getEstado() != EstadoReservaLibro.ENTREGADO) {
-            throw new IllegalStateException("Solo se puede devolver una reserva en estado ENTREGADO");
+    public void cancelarReservasPendientesDeUsuario(Long usuarioId) {
+        List<Reserva> pendientes = reservaRepository.findByUserIdAndEstado(usuarioId, EstadoReservaLibro.PENDIENTE);
+        for (Reserva reserva : pendientes) {
+            cancelarReserva(reserva.getId());
         }
-
-        Devolucion devolucion = devolucionRepository.findByReservaId(reservaId)
-                .orElseThrow(() -> new IllegalStateException("La reserva entregada no tiene fila de devolución"));
-
-        if (devolucion.getFechaDevolucion() != null) {
-            throw new IllegalStateException("La devolución ya fue registrada");
-        }
-
-        devolucion.setFechaDevolucion(LocalDateTime.now());
-        devolucion.setConforme(conforme);
-
-        // Cuando conforme == false, aquí se registrará la fila correspondiente en Danio en esta misma transacción.
-        reserva.setEstado(EstadoReservaLibro.DEVUELTO);
-
-        Ejemplar ejemplar = reserva.getEjemplar();
-        if (ejemplar != null) {
-            ejemplar.setEstado(conforme ? EstadoEjemplar.DISPONIBLE : EstadoEjemplar.EN_REPARACION);
-            ejemplarRepository.save(ejemplar);
-        }
-
-        reservaRepository.save(reserva);
-        Devolucion guardada = devolucionRepository.save(devolucion);
-
-        try {
-            if (reserva.getUser() != null) {
-                perfilVectorService.actualizarPerfil(reserva.getUser());
-            }
-        } catch (Exception e) {
-            // El perfil vectorial es opcional para el flujo de devoluciones
-        }
-
-        return guardada;
     }
 
     public List<Reserva> listarReservasRecientes() {
         return reservaRepository.findTop10ByOrderByFechaReservaDesc();
     }
 
-    public Optional<Reserva> pendientesPorCodigo(String codigo){
-        return reservaRepository.findByEjemplarCodigoEjemplarAndEstadoIn(codigo, List.of(EstadoReservaLibro.PENDIENTE, EstadoReservaLibro.CON_RETRASO));
+    public Optional<Reserva> pendientesPorCodigo(String codigo) {
+        return reservaRepository.findByEjemplarCodigoEjemplarAndEstadoIn(codigo, ESTADOS_ENTREGADOS);
     }
 
     /*public Reserva devolverReserva(Reserva reservaActualizada) {

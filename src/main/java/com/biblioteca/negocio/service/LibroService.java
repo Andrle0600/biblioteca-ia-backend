@@ -4,16 +4,32 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.biblioteca.persistencia.entity.EstadoReservaLibro;
 import com.biblioteca.persistencia.entity.Libro;
 import com.biblioteca.persistencia.repository.LibroRepository;
+import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 
 @Service
 public class LibroService {
 
+    private static final List<EstadoReservaLibro> ESTADOS_ACTIVOS = List.of(
+            EstadoReservaLibro.PENDIENTE,
+            EstadoReservaLibro.ENTREGADO,
+            EstadoReservaLibro.CON_RETRASO
+    );
+
     @Autowired
     private LibroRepository libroRepository;
+
+    @Autowired
+    private ReservaLibroRepository reservaRepository;
+
+    @Autowired
+    private SancionService sancionService;
 
     public List<Libro> listarLibros() {
         return libroRepository.findAll();
@@ -27,15 +43,20 @@ public class LibroService {
         return libroRepository.findAllByOrderByTituloDesc();
     }
 
+    @Transactional
     public Libro guardarLibro(Libro libro) {
-        Long idActual = libro.getId();
+        if (libro.getTitulo() == null || libro.getTitulo().isBlank()) {
+            throw new IllegalArgumentException("El título del libro es obligatorio");
+        }
 
-        if (libro.getSlug() == null || libro.getSlug().isEmpty()) {
-            libro.setSlug(generarSlugUnico(libro.getTitulo(), idActual));
-        } else {
-            if (libroRepository.existsBySlugAndIdNot(libro.getSlug(), idActual)) {
-                libro.setSlug(generarSlugUnico(libro.getTitulo(), idActual));
-            }
+        if (libro.getId() != null) {
+            return actualizarLibroExistente(libro);
+        }
+
+        if (libro.getSlug() == null || libro.getSlug().isBlank()) {
+            libro.setSlug(generarSlugUnico(libro.getTitulo(), null));
+        } else if (libroRepository.findBySlug(libro.getSlug()).isPresent()) {
+            libro.setSlug(generarSlugUnico(libro.getTitulo(), null));
         }
 
         return libroRepository.save(libro);
@@ -45,25 +66,46 @@ public class LibroService {
         return libroRepository.findById(id);
     }
 
+    @Transactional
     public void eliminarLibro(Long id) {
+        if (!libroRepository.existsById(id)) {
+            throw new IllegalArgumentException("Libro no encontrado");
+        }
+        if (reservaRepository.existsByEjemplarLibroIdAndEstadoIn(id, ESTADOS_ACTIVOS)) {
+            throw new IllegalStateException("No se puede eliminar un libro con reservas o préstamos activos");
+        }
+        if (sancionService.tieneSancionPendientePorLibro(id)) {
+            throw new IllegalStateException("No se puede eliminar un libro con sanciones pendientes asociadas");
+        }
         libroRepository.deleteById(id);
     }
 
+    @Transactional
     public void actualizar(Libro libroActualizado) {
-        Libro libroExistente = libroRepository.findById(libroActualizado.getId())
+        actualizarLibroExistente(libroActualizado);
+    }
+
+    private Libro actualizarLibroExistente(Libro datos) {
+        Libro libroExistente = libroRepository.findById(datos.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Libro no encontrado"));
 
-        libroExistente.setTitulo(libroActualizado.getTitulo());
-        libroExistente.setAutor(libroActualizado.getAutor());
-        libroExistente.setIsbn(libroActualizado.getIsbn());
-        libroExistente.setEditorial(libroActualizado.getEditorial());
-        libroExistente.setGenero(libroActualizado.getGenero());
-        libroExistente.setFechaPublicacion(libroActualizado.getFechaPublicacion());
+        libroExistente.setTitulo(datos.getTitulo());
+        libroExistente.setAutor(datos.getAutor());
+        libroExistente.setIsbn(datos.getIsbn());
+        libroExistente.setEditorial(datos.getEditorial());
+        libroExistente.setGenero(datos.getGenero());
+        libroExistente.setDescripcion(datos.getDescripcion());
+        libroExistente.setImagenUrl(datos.getImagenUrl());
+        libroExistente.setFechaPublicacion(datos.getFechaPublicacion());
 
-        // Regeneramos slug si cambió el título
-        libroExistente.setSlug(generarSlugUnico(libroActualizado.getTitulo(), libroExistente.getId()));
+        if (datos.getSlug() != null && !datos.getSlug().isBlank()
+                && !libroRepository.existsBySlugAndIdNot(datos.getSlug(), libroExistente.getId())) {
+            libroExistente.setSlug(datos.getSlug());
+        } else {
+            libroExistente.setSlug(generarSlugUnico(datos.getTitulo(), libroExistente.getId()));
+        }
 
-        libroRepository.save(libroExistente);
+        return libroRepository.save(libroExistente);
     }
 
     public List<Libro> buscarPorTitulo(String titulo) {
@@ -106,17 +148,17 @@ public class LibroService {
     }
 
     public List<Libro> filtrarLibros(String titulo, String editorial, String genero, String orden) {
-        List<Libro> libros = libroRepository.findAll();
-        return libros.stream()
-                .filter(libro -> titulo == null || titulo.isBlank()
-                || libro.getTitulo().toLowerCase().contains(titulo.toLowerCase()))
-                .filter(libro -> editorial == null || editorial.isBlank()
-                || libro.getEditorial().equalsIgnoreCase(editorial))
-                .filter(libro -> genero == null || genero.isBlank()
-                || libro.getGenero().equalsIgnoreCase(genero))
-                .sorted((l1, l2) -> "desc".equalsIgnoreCase(orden)
-                ? l2.getTitulo().compareToIgnoreCase(l1.getTitulo())
-                : l1.getTitulo().compareToIgnoreCase(l2.getTitulo()))
-                .toList();
+        String tituloFiltro = normalizarFiltro(titulo);
+        String editorialFiltro = normalizarFiltro(editorial);
+        String generoFiltro = normalizarFiltro(genero);
+        Sort sort = "desc".equalsIgnoreCase(orden)
+                ? Sort.by(Sort.Direction.DESC, "titulo")
+                : Sort.by(Sort.Direction.ASC, "titulo");
+
+        return libroRepository.filtrarLibros(tituloFiltro, editorialFiltro, generoFiltro, sort);
+    }
+
+    private String normalizarFiltro(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
     }
 }

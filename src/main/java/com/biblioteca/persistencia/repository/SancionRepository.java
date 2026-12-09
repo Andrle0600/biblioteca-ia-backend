@@ -34,4 +34,22 @@ public interface SancionRepository extends JpaRepository<Sancion, Long> {
     List<Sancion> findByCumplidaFalse();
 
     Optional<Sancion> findByDanioId(Long danioId);
+
+    @Query("""
+        SELECT (COUNT(s) > 0) FROM Sancion s
+        JOIN s.danio d
+        JOIN d.devolucion dv
+        JOIN dv.reserva r
+        WHERE r.ejemplar.id = :ejemplarId AND s.cumplida = false
+    """)
+    boolean existeSancionPendientePorEjemplar(@Param("ejemplarId") Long ejemplarId);
+
+    @Query("""
+        SELECT (COUNT(s) > 0) FROM Sancion s
+        JOIN s.danio d
+        JOIN d.devolucion dv
+        JOIN dv.reserva r
+        WHERE r.ejemplar.libro.id = :libroId AND s.cumplida = false
+    """)
+    boolean existeSancionPendientePorLibro(@Param("libroId") Long libroId);
 }
