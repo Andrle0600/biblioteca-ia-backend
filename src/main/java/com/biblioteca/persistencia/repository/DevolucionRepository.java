@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.biblioteca.persistencia.entity.Devolucion;
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
-import com.biblioteca.presentacion.dto.ReporteDevolucionDto;
+import com.biblioteca.persistencia.proyeccion.ReporteDevolucionDto;
 
 public interface DevolucionRepository extends JpaRepository<Devolucion, Long> {
 
@@ -32,7 +32,7 @@ public interface DevolucionRepository extends JpaRepository<Devolucion, Long> {
     );
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReporteDevolucionDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReporteDevolucionDto(
         u.nombres,
         u.apellidos,
         u.telefono,
@@ -60,7 +60,7 @@ public interface DevolucionRepository extends JpaRepository<Devolucion, Long> {
     List<ReporteDevolucionDto> obtenerDatosReporteDevoluciones();
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReporteDevolucionDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReporteDevolucionDto(
         u.nombres,
         u.apellidos,
         u.telefono,

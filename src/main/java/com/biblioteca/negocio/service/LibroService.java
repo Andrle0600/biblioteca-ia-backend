@@ -3,7 +3,8 @@ package com.biblioteca.negocio.service;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import com.biblioteca.persistencia.repository.LibroRepository;
 import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 
 @Service
+@RequiredArgsConstructor
 public class LibroService {
 
     private static final List<EstadoReservaLibro> ESTADOS_ACTIVOS = List.of(
@@ -22,14 +24,11 @@ public class LibroService {
             EstadoReservaLibro.CON_RETRASO
     );
 
-    @Autowired
-    private LibroRepository libroRepository;
+    private final LibroRepository libroRepository;
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private SancionService sancionService;
+    private final SancionService sancionService;
 
     public List<Libro> listarLibros() {
         return libroRepository.findAll();

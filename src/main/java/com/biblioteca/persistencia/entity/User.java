@@ -25,7 +25,8 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "usuario")
+// En producción (RDS) los usuarios reales y todas las claves foráneas usan la tabla "usuarios"
+@Table(name = "usuarios")
 public class User {
 
     @Id

@@ -1,4 +1,4 @@
-package com.biblioteca.presentacion.dto;
+package com.biblioteca.persistencia.proyeccion;
 
 import com.biblioteca.persistencia.entity.EstadoEjemplar;
 

@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import com.biblioteca.persistencia.entity.Ejemplar;
 import com.biblioteca.persistencia.entity.EstadoEjemplar;
 import com.biblioteca.persistencia.entity.Libro;
-import com.biblioteca.presentacion.dto.ReporteEjemplarDto;
+import com.biblioteca.persistencia.proyeccion.ReporteEjemplarDto;
 
 public interface EjemplarRepository extends JpaRepository<Ejemplar, Long> {
 
@@ -28,7 +28,7 @@ public interface EjemplarRepository extends JpaRepository<Ejemplar, Long> {
     List<Ejemplar> findByLibroIdOrderByIdAsc(Long libroId);
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReporteEjemplarDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReporteEjemplarDto(
         e.codigoEjemplar,
         l.titulo,
         e.estado,

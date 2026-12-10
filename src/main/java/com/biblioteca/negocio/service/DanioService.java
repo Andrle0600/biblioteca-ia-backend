@@ -3,7 +3,8 @@ package com.biblioteca.negocio.service;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,13 +13,12 @@ import com.biblioteca.persistencia.entity.Devolucion;
 import com.biblioteca.persistencia.repository.DanioRepository;
 
 @Service
+@RequiredArgsConstructor
 public class DanioService {
 
-    @Autowired
-    private DanioRepository danioRepository;
+    private final DanioRepository danioRepository;
 
-    @Autowired
-    private SancionService sancionService;
+    private final SancionService sancionService;
 
     public List<Danio> listarTodos() {
         return danioRepository.findAll();

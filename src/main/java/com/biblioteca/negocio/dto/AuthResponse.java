@@ -1,4 +1,4 @@
-package com.biblioteca.presentacion.dto;
+package com.biblioteca.negocio.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

@@ -9,6 +9,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import lombok.RequiredArgsConstructor;
+
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormat;
@@ -21,7 +23,6 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.DefaultIndexedColorMap;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,12 +32,13 @@ import com.biblioteca.persistencia.repository.DevolucionRepository;
 import com.biblioteca.persistencia.repository.EjemplarRepository;
 import com.biblioteca.persistencia.repository.LibroRepository;
 import com.biblioteca.persistencia.repository.ReservaLibroRepository;
-import com.biblioteca.presentacion.dto.ReporteCatalogoLibroDto;
-import com.biblioteca.presentacion.dto.ReporteDevolucionDto;
-import com.biblioteca.presentacion.dto.ReporteEjemplarDto;
-import com.biblioteca.presentacion.dto.ReportePrestamoDto;
+import com.biblioteca.persistencia.proyeccion.ReporteCatalogoLibroDto;
+import com.biblioteca.persistencia.proyeccion.ReporteDevolucionDto;
+import com.biblioteca.persistencia.proyeccion.ReporteEjemplarDto;
+import com.biblioteca.persistencia.proyeccion.ReportePrestamoDto;
 
 @Service
+@RequiredArgsConstructor
 public class ReporteService {
 
     private static final int VENTANA_STREAMING_FILAS = 200;
@@ -101,17 +103,13 @@ public class ReporteService {
             "Fecha de sanción"
     };
 
-    @Autowired
-    private LibroRepository libroRepository;
+    private final LibroRepository libroRepository;
 
-    @Autowired
-    private EjemplarRepository ejemplarRepository;
+    private final EjemplarRepository ejemplarRepository;
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private DevolucionRepository devolucionRepository;
+    private final DevolucionRepository devolucionRepository;
 
     @Transactional(readOnly = true)
     public byte[] generarReporteCatalogoLibros() {

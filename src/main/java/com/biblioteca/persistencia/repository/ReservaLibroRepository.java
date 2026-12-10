@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
 import com.biblioteca.persistencia.entity.Reserva;
 import com.biblioteca.persistencia.entity.User;
-import com.biblioteca.presentacion.dto.ReportePrestamoDto;
+import com.biblioteca.persistencia.proyeccion.ReportePrestamoDto;
 
 public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
 
@@ -71,7 +71,7 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
     );
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReportePrestamoDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReportePrestamoDto(
         u.nombres,
         u.apellidos,
         l.titulo,
@@ -91,7 +91,7 @@ public interface ReservaLibroRepository extends JpaRepository<Reserva, Long> {
     List<ReportePrestamoDto> obtenerDatosReportePrestamos();
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReportePrestamoDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReportePrestamoDto(
         u.nombres,
         u.apellidos,
         l.titulo,

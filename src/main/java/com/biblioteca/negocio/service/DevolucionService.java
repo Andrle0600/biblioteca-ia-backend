@@ -4,10 +4,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.biblioteca.negocio.evento.ReservasDeUsuarioCambiadasEvent;
+import com.biblioteca.negocio.exception.RecursoNoEncontradoException;
 import com.biblioteca.persistencia.entity.Devolucion;
 import com.biblioteca.persistencia.entity.Ejemplar;
 import com.biblioteca.persistencia.entity.EstadoEjemplar;
@@ -18,6 +22,7 @@ import com.biblioteca.persistencia.repository.EjemplarRepository;
 import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 
 @Service
+@RequiredArgsConstructor
 public class DevolucionService {
 
     private static final long PLAZO_PRESTAMO_DIAS = 14L;
@@ -26,20 +31,15 @@ public class DevolucionService {
             EstadoReservaLibro.CON_RETRASO
     );
 
-    @Autowired
-    private DevolucionRepository devolucionRepository;
+    private final DevolucionRepository devolucionRepository;
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private EjemplarRepository ejemplarRepository;
+    private final EjemplarRepository ejemplarRepository;
 
-    @Autowired
-    private DanioService danioService;
+    private final DanioService danioService;
 
-    @Autowired
-    private PerfilVectorService perfilVectorService;
+    private final ApplicationEventPublisher eventos;
 
     public List<Devolucion> listarTodas() {
         return devolucionRepository.findAll();
@@ -142,7 +142,7 @@ public class DevolucionService {
 
     private Reserva obtenerReservaDevolvible(Long reservaId) {
         Reserva reserva = reservaRepository.findById(reservaId)
-                .orElseThrow(() -> new RuntimeException("Reserva no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Reserva no encontrada"));
 
         if (!ESTADOS_DEVOLVIBLES.contains(reserva.getEstado())) {
             throw new IllegalStateException("Solo se puede devolver una reserva en estado ENTREGADO o CON_RETRASO");
@@ -160,13 +160,10 @@ public class DevolucionService {
         return devolucion;
     }
 
+    /** El perfil vectorial se recalcula después de confirmar la devolución (ver ActualizacionPerfilListener). */
     private void actualizarPerfilVectorialSeguro(Reserva reserva) {
-        try {
-            if (reserva.getUser() != null) {
-                perfilVectorService.actualizarPerfil(reserva.getUser());
-            }
-        } catch (Exception e) {
-            // El perfil vectorial es opcional para el flujo de devoluciones
+        if (reserva.getUser() != null) {
+            eventos.publishEvent(new ReservasDeUsuarioCambiadasEvent(reserva.getUser().getId()));
         }
     }
 }

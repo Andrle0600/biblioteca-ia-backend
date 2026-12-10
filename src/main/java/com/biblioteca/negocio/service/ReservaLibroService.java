@@ -5,10 +5,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.biblioteca.negocio.evento.ReservasDeUsuarioCambiadasEvent;
+import com.biblioteca.negocio.exception.RecursoNoEncontradoException;
 import com.biblioteca.persistencia.entity.Ejemplar;
 import com.biblioteca.persistencia.entity.EstadoEjemplar;
 import com.biblioteca.persistencia.entity.EstadoReservaLibro;
@@ -19,6 +23,7 @@ import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 import com.biblioteca.persistencia.repository.UserRepository;
 
 @Service
+@RequiredArgsConstructor
 public class ReservaLibroService {
 
     private static final long PLAZO_PRESTAMO_DIAS = 14L;
@@ -32,23 +37,17 @@ public class ReservaLibroService {
             EstadoReservaLibro.CON_RETRASO
     );
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private DevolucionService devolucionService;
+    private final DevolucionService devolucionService;
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
 
-    @Autowired
-    private EjemplarRepository ejemplarRepository;
+    private final EjemplarRepository ejemplarRepository;
 
-    @Autowired
-    private SancionService sancionService;
+    private final SancionService sancionService;
 
-    @Autowired
-    private PerfilVectorService perfilVectorService;
+    private final ApplicationEventPublisher eventos;
 
     public List<Reserva> listarReservas() {
         return reservaRepository.findAll();
@@ -72,7 +71,7 @@ public class ReservaLibroService {
         }
 
         User usuario = userRepository.findById(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
         if (!usuario.isEnabled()) {
             throw new IllegalStateException("El usuario no está habilitado para solicitar reservas");
@@ -85,7 +84,7 @@ public class ReservaLibroService {
         }
 
         Ejemplar ejemplar = ejemplarRepository.findById(ejemplarId)
-                .orElseThrow(() -> new RuntimeException("Ejemplar no encontrado"));
+                .orElseThrow(() -> new IllegalArgumentException("Ejemplar no encontrado"));
 
         if (ejemplar.getEstado() != EstadoEjemplar.DISPONIBLE
                 || reservaRepository.existsByEjemplarIdAndEstadoIn(ejemplarId, ESTADOS_ACTIVOS)) {
@@ -104,13 +103,8 @@ public class ReservaLibroService {
 
         Reserva guardada = reservaRepository.save(reserva);
 
-        // Actualizar el perfil vectorial del usuario con el libro recién reservado.
-        // Si falla (p. ej. el libro aún no tiene embedding), no debe romper la reserva.
-        try {
-            perfilVectorService.actualizarPerfil(usuario);
-        } catch (Exception e) {
-            // El perfil vectorial es opcional para el flujo de reservas
-        }
+        // El perfil vectorial se recalcula después de confirmar la reserva (ver ActualizacionPerfilListener)
+        eventos.publishEvent(new ReservasDeUsuarioCambiadasEvent(usuario.getId()));
 
         return guardada;
     }
@@ -141,7 +135,7 @@ public class ReservaLibroService {
     @Transactional
     public Reserva entregarReserva(Long reservaId) {
         Reserva reserva = reservaRepository.findById(reservaId)
-                .orElseThrow(() -> new RuntimeException("Reserva no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Reserva no encontrada"));
 
         if (reserva.getEstado() != EstadoReservaLibro.PENDIENTE) {
             throw new IllegalStateException("Solo se puede entregar una reserva en estado PENDIENTE");
@@ -175,7 +169,7 @@ public class ReservaLibroService {
     @Transactional
     public Reserva cancelarReserva(Long reservaId) {
         Reserva reserva = reservaRepository.findById(reservaId)
-                .orElseThrow(() -> new RuntimeException("Reserva no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Reserva no encontrada"));
 
         if (reserva.getEstado() != EstadoReservaLibro.PENDIENTE) {
             throw new IllegalStateException("Solo se puede cancelar una reserva en estado PENDIENTE");

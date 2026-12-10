@@ -6,16 +6,18 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import com.biblioteca.presentacion.dto.AuthResponse;
-import com.biblioteca.presentacion.dto.LoginRequest;
-import com.biblioteca.presentacion.dto.RegisterRequest;
-import com.biblioteca.presentacion.dto.UserResponse;
+import com.biblioteca.negocio.dto.AuthResponse;
+import com.biblioteca.negocio.dto.LoginRequest;
+import com.biblioteca.negocio.dto.RegisterRequest;
+import com.biblioteca.negocio.dto.UserResponse;
 import com.biblioteca.persistencia.entity.Role;
 import com.biblioteca.persistencia.entity.User;
 import com.biblioteca.persistencia.repository.RoleRepository;
@@ -23,19 +25,16 @@ import com.biblioteca.persistencia.repository.UserRepository;
 import com.biblioteca.seguridad.JwtService;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
 
-    @Autowired
-    private RoleRepository roleRepository;
+    private final RoleRepository roleRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private JwtService jwtService;
+    private final JwtService jwtService;
 
     public AuthResponse login(LoginRequest request) {
         String cleanEmail = request.getUsername() != null ? request.getUsername().trim().toLowerCase() : "";
@@ -72,6 +71,8 @@ public class AuthService {
                 .build();
     }
 
+    /** Crea el rol ROLE_USER si no existe y el usuario, en una sola transacción. */
+    @Transactional
     public String registrar(RegisterRequest request) {
         String cleanEmail = request.getUsername() != null ? request.getUsername().trim().toLowerCase() : "";
 

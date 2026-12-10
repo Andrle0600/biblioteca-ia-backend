@@ -1,5 +1,6 @@
 package com.biblioteca.negocio.service;
 
+import com.biblioteca.negocio.exception.ServicioExternoException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
@@ -65,14 +66,14 @@ class GeminiServiceTests {
     @Test
     void rechazaEmbeddingDeDimensionDistintaAntesDeGuardarlo() {
         server.expect(anything()).andRespond(withSuccess("{\"embedding\":{\"values\":[1]}}", MediaType.APPLICATION_JSON));
-        assertThrows(IllegalStateException.class, () -> service.generarEmbedding("Historia", GeminiService.TASK_RETRIEVAL_QUERY));
+        assertThrows(ServicioExternoException.class, () -> service.generarEmbedding("Historia", GeminiService.TASK_RETRIEVAL_QUERY));
         server.verify();
     }
 
     @Test
     void claveInvalidaSeInformaSinUsarOtroProveedor() {
         server.expect(anything()).andRespond(withStatus(HttpStatus.BAD_REQUEST).body("API_KEY_INVALID"));
-        var error = assertThrows(IllegalStateException.class, () -> service.generarRespuestaChat("", List.of(new GeminiService.MensajeChat("user", "Hola"))));
+        var error = assertThrows(ServicioExternoException.class, () -> service.generarRespuestaChat("", List.of(new GeminiService.MensajeChat("user", "Hola"))));
         assertTrue(error.getMessage().contains("Gemini chat (HTTP 400)"));
         server.verify();
     }
@@ -80,7 +81,7 @@ class GeminiServiceTests {
     @Test
     void sinClaveNoRealizaPeticiones() {
         ReflectionTestUtils.setField(service, "apiKey", "");
-        assertThrows(IllegalStateException.class, () -> service.generarEmbedding("Hola", GeminiService.TASK_RETRIEVAL_QUERY));
+        assertThrows(ServicioExternoException.class, () -> service.generarEmbedding("Hola", GeminiService.TASK_RETRIEVAL_QUERY));
         server.verify();
     }
 }

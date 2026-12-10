@@ -1,4 +1,4 @@
-package com.biblioteca.presentacion.dto;
+package com.biblioteca.negocio.dto;
 
 import java.util.List;
 

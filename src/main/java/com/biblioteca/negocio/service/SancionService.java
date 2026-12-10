@@ -4,19 +4,21 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.biblioteca.negocio.exception.RecursoNoEncontradoException;
 import com.biblioteca.persistencia.entity.Danio;
 import com.biblioteca.persistencia.entity.Sancion;
 import com.biblioteca.persistencia.repository.SancionRepository;
 
 @Service
+@RequiredArgsConstructor
 public class SancionService {
 
-    @Autowired
-    private SancionRepository sancionRepository;
+    private final SancionRepository sancionRepository;
 
     public boolean tieneSancionPendiente(Long usuarioId) {
         return sancionRepository.existeSancionPendientePorUsuario(usuarioId);
@@ -68,7 +70,7 @@ public class SancionService {
     @Transactional
     public Sancion cumplirSancion(Long sancionId) {
         Sancion sancion = sancionRepository.findById(sancionId)
-                .orElseThrow(() -> new RuntimeException("Sanción no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Sanción no encontrada"));
 
         if (sancion.isCumplida()) {
             throw new IllegalStateException("La sanción ya se encuentra cumplida");

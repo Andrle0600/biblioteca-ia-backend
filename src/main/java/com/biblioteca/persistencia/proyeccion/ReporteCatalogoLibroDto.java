@@ -1,4 +1,4 @@
-package com.biblioteca.presentacion.dto;
+package com.biblioteca.persistencia.proyeccion;
 
 import java.time.LocalDate;
 

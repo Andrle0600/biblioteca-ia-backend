@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import tools.jackson.databind.JsonNode;
+import com.biblioteca.negocio.exception.ServicioExternoException;
 import com.biblioteca.persistencia.vector.VectorUtils;
 
 /**
@@ -80,17 +81,17 @@ public class GeminiService {
         JsonNode respuesta = postConReintentos("/models/" + modeloEmbedding + ":embedContent", body, "embeddings");
 
         if (respuesta == null || respuesta.path("embedding").path("values").isMissingNode()) {
-            throw new IllegalStateException("La respuesta de embeddings de Gemini no contiene valores");
+            throw new ServicioExternoException("La respuesta de embeddings de Gemini no contiene valores");
         }
         JsonNode valores = respuesta.path("embedding").path("values");
         if (!valores.isArray() || valores.isEmpty()
                 || (dimensionesEmbedding > 0 && valores.size() != dimensionesEmbedding)) {
-            throw new IllegalStateException("Gemini devolvió un embedding vacío o con dimensiones incompatibles");
+            throw new ServicioExternoException("Gemini devolvió un embedding vacío o con dimensiones incompatibles");
         }
         float[] vector = new float[valores.size()];
         for (int i = 0; i < valores.size(); i++) {
             if (!valores.get(i).isNumber() || !Double.isFinite(valores.get(i).asDouble())) {
-                throw new IllegalStateException("Gemini devolvió un embedding con valores inválidos");
+                throw new ServicioExternoException("Gemini devolvió un embedding con valores inválidos");
             }
             vector[i] = (float) valores.get(i).asDouble();
         }
@@ -128,7 +129,7 @@ public class GeminiService {
         JsonNode respuesta;
         try {
             respuesta = postConReintentos("/models/" + modeloChat + ":generateContent", body, "chat");
-        } catch (IllegalStateException e) {
+        } catch (ServicioExternoException e) {
             // Si el modelo principal esta saturado (503 alta demanda), se intenta con el respaldo
             if (modeloChatAlternativo == null || modeloChatAlternativo.isBlank()
                     || !e.getMessage().contains("503")) {
@@ -141,7 +142,7 @@ public class GeminiService {
             String motivo = respuesta == null
                     ? "sin respuesta"
                     : respuesta.path("promptFeedback").path("blockReason").asText("sin candidatos");
-            throw new IllegalStateException("Gemini no generó respuesta (" + motivo + ")");
+            throw new ServicioExternoException("Gemini no generó respuesta (" + motivo + ")");
         }
         JsonNode partes = respuesta.path("candidates").get(0).path("content").path("parts");
         StringBuilder texto = new StringBuilder();
@@ -153,7 +154,7 @@ public class GeminiService {
             }
         }
         if (texto.toString().isBlank()) {
-            throw new IllegalStateException("Gemini generó una respuesta vacía");
+            throw new ServicioExternoException("Gemini generó una respuesta vacía");
         }
         return texto.toString().trim();
     }
@@ -179,21 +180,21 @@ public class GeminiService {
                         Thread.sleep(2000L * intento);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new IllegalStateException("Llamada a Gemini interrumpida", ie);
+                        throw new ServicioExternoException("Llamada a Gemini interrumpida", ie);
                     }
                     continue;
                 }
-                throw new IllegalStateException("Error llamando a Gemini " + operacion + " (HTTP "
+                throw new ServicioExternoException("Error llamando a Gemini " + operacion + " (HTTP "
                         + codigo + "): " + recortar(e.getResponseBodyAsString(), 300));
             }
         }
-        throw new IllegalStateException("Error llamando a Gemini " + operacion
+        throw new ServicioExternoException("Error llamando a Gemini " + operacion
                 + " tras " + reintentos + " intentos");
     }
 
     private void validarApiKey() {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException(
+            throw new ServicioExternoException(
                     "Falta la API key de Gemini. Configura la variable de entorno GEMINI_API_KEY "
                             + "(o la propiedad gemini.api-key).");
         }

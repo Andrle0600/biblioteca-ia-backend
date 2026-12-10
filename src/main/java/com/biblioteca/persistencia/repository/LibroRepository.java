@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.biblioteca.persistencia.entity.Libro;
-import com.biblioteca.presentacion.dto.ReporteCatalogoLibroDto;
+import com.biblioteca.persistencia.proyeccion.ReporteCatalogoLibroDto;
 
 public interface LibroRepository extends JpaRepository<Libro, Long> {
 
@@ -46,7 +46,7 @@ public interface LibroRepository extends JpaRepository<Libro, Long> {
     );
 
     @Query("""
-    SELECT new com.biblioteca.presentacion.dto.ReporteCatalogoLibroDto(
+    SELECT new com.biblioteca.persistencia.proyeccion.ReporteCatalogoLibroDto(
         l.titulo,
         l.autor,
         l.isbn,

@@ -1,4 +1,4 @@
-package com.biblioteca.presentacion.dto;
+package com.biblioteca.presentacion.dto.response;
 
 public record EstadoSancionResponse(
         boolean sancionado,

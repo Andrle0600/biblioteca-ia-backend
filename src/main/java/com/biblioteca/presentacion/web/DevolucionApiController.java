@@ -2,10 +2,10 @@ package com.biblioteca.presentacion.web;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,48 +15,51 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.biblioteca.negocio.service.DevolucionService;
 import com.biblioteca.persistencia.entity.Devolucion;
-import com.biblioteca.presentacion.dto.DevolucionRequest;
+import com.biblioteca.presentacion.dto.request.DevolucionRequest;
+import com.biblioteca.presentacion.dto.response.DevolucionResponse;
+import com.biblioteca.presentacion.mapper.DevolucionMapper;
 
-@CrossOrigin(origins = {"http://localhost:4200", "http://127.0.0.1:4200", "https://andrle0600.github.io","http://proyecto-ate-frontend-2026-010429757104-us-east-2-an.s3-website.us-east-2.amazonaws.com"}, allowCredentials = "true")
 @RestController
 @RequestMapping("/api/devoluciones")
 @PreAuthorize("hasAnyRole('ADMIN', 'BIBLIOTECARIO')")
+@RequiredArgsConstructor
 public class DevolucionApiController {
 
-    @Autowired
-    private DevolucionService devolucionService;
+    private final DevolucionService devolucionService;
 
     @GetMapping
-    public ResponseEntity<List<Devolucion>> obtenerDevoluciones() {
-        return ResponseEntity.ok(devolucionService.listarTodas());
+    public ResponseEntity<List<DevolucionResponse>> obtenerDevoluciones() {
+        return ResponseEntity.ok(DevolucionMapper.toResponseList(devolucionService.listarTodas()));
     }
 
     @GetMapping("/pendientes")
-    public ResponseEntity<List<Devolucion>> obtenerDevolucionesPendientes() {
-        return ResponseEntity.ok(devolucionService.listarDevolucionesPendientes());
+    public ResponseEntity<List<DevolucionResponse>> obtenerDevolucionesPendientes() {
+        return ResponseEntity.ok(DevolucionMapper.toResponseList(devolucionService.listarDevolucionesPendientes()));
     }
 
     @GetMapping("/atrasadas")
-    public ResponseEntity<List<Devolucion>> obtenerDevolucionesAtrasadas() {
-        return ResponseEntity.ok(devolucionService.listarDevolucionesAtrasadas());
+    public ResponseEntity<List<DevolucionResponse>> obtenerDevolucionesAtrasadas() {
+        return ResponseEntity.ok(DevolucionMapper.toResponseList(devolucionService.listarDevolucionesAtrasadas()));
     }
 
     @GetMapping("/reserva/{reservaId}")
-    public ResponseEntity<Devolucion> obtenerPorReserva(@PathVariable Long reservaId) {
+    public ResponseEntity<DevolucionResponse> obtenerPorReserva(@PathVariable Long reservaId) {
         return devolucionService.buscarPorReservaId(reservaId)
+                .map(DevolucionMapper::toResponse)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/pendientes/codigo/{codigoEjemplar}")
-    public ResponseEntity<Devolucion> obtenerPendientePorCodigo(@PathVariable String codigoEjemplar) {
+    public ResponseEntity<DevolucionResponse> obtenerPendientePorCodigo(@PathVariable String codigoEjemplar) {
         return devolucionService.buscarPendientePorCodigoEjemplar(codigoEjemplar)
+                .map(DevolucionMapper::toResponse)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/registrar/{reservaId}")
-    public ResponseEntity<Devolucion> registrarDevolucion(
+    public ResponseEntity<DevolucionResponse> registrarDevolucion(
             @PathVariable Long reservaId,
             @RequestBody DevolucionRequest request) {
         if (request == null) {
@@ -65,6 +68,6 @@ public class DevolucionApiController {
         Devolucion guardada = request.conforme()
                 ? devolucionService.registrarDevolucionConforme(reservaId)
                 : devolucionService.registrarDevolucionConDanio(reservaId, request.descripcionDanio(), request.grave());
-        return ResponseEntity.ok(guardada);
+        return ResponseEntity.ok(DevolucionMapper.toResponse(guardada));
     }
 }

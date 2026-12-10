@@ -6,13 +6,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.biblioteca.negocio.exception.ServicioExternoException;
 import com.biblioteca.persistencia.entity.ChatInteraccion;
 import com.biblioteca.persistencia.entity.Libro;
 import com.biblioteca.persistencia.entity.Reserva;
@@ -23,8 +25,8 @@ import com.biblioteca.persistencia.repository.ReservaLibroRepository;
 import com.biblioteca.persistencia.vector.LibroVectorStore;
 import com.biblioteca.persistencia.vector.PerfilVectorStore;
 import com.biblioteca.persistencia.vector.VectorUtils;
-import com.biblioteca.presentacion.dto.ChatResponse;
-import com.biblioteca.presentacion.dto.LibroSugeridoDto;
+import com.biblioteca.negocio.dto.ChatResponse;
+import com.biblioteca.negocio.dto.LibroSugeridoDto;
 
 /**
  * Chatbot de recomendación de libros.
@@ -33,27 +35,22 @@ import com.biblioteca.presentacion.dto.LibroSugeridoDto;
  * -> persistencia de la conversación en chat_interaccion.
  */
 @Service
+@RequiredArgsConstructor
 public class ChatbotService {
 
     private static final int MENSAJES_HISTORIAL_CHAT = 12;
 
-    @Autowired
-    private ChatInteraccionRepository chatRepository;
+    private final ChatInteraccionRepository chatRepository;
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private LibroRepository libroRepository;
+    private final LibroRepository libroRepository;
 
-    @Autowired
-    private LibroVectorStore libroVectorStore;
+    private final LibroVectorStore libroVectorStore;
 
-    @Autowired
-    private PerfilVectorStore perfilVectorStore;
+    private final PerfilVectorStore perfilVectorStore;
 
-    @Autowired
-    private GeminiService geminiService;
+    private final GeminiService geminiService;
 
     /** Peso del mensaje actual frente al perfil del usuario al combinar vectores (0 a 1). */
     @Value("${chatbot.peso.mensaje:0.6}")
@@ -89,7 +86,7 @@ public class ChatbotService {
 
         List<LibroVectorStore.LibroSimilar> candidatos = buscarConEmbeddings(usuario, mensaje, librosYaReservados);
         if (candidatos.isEmpty() && libroRepository.count() > 0) {
-            throw new IllegalStateException("El catálogo aún no tiene embeddings disponibles. "
+            throw new ServicioExternoException("El catálogo aún no tiene embeddings disponibles. "
                     + "Un administrador debe ejecutar POST /api/chat/embeddings/regenerar con una clave válida de Gemini.");
         }
 

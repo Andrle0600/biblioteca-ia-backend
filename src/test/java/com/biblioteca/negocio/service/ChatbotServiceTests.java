@@ -1,5 +1,6 @@
 package com.biblioteca.negocio.service;
 
+import com.biblioteca.negocio.exception.ServicioExternoException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -107,7 +108,7 @@ class ChatbotServiceTests {
         when(geminiService.generarEmbedding("Historia", GeminiService.TASK_RETRIEVAL_QUERY)).thenReturn(vector);
         when(libroRepository.count()).thenReturn(5L);
 
-        var error = assertThrows(IllegalStateException.class, () -> service.conversar(usuario, "Historia"));
+        var error = assertThrows(ServicioExternoException.class, () -> service.conversar(usuario, "Historia"));
 
         assertTrue(error.getMessage().contains("/api/chat/embeddings/regenerar"));
         verify(geminiService, never()).generarRespuestaChat(anyString(), anyList());

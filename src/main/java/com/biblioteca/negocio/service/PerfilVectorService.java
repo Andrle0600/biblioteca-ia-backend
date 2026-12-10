@@ -5,12 +5,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.biblioteca.persistencia.entity.Reserva;
 import com.biblioteca.persistencia.entity.User;
 import com.biblioteca.persistencia.repository.ReservaLibroRepository;
+import com.biblioteca.persistencia.repository.UserRepository;
 import com.biblioteca.persistencia.vector.LibroVectorStore;
 import com.biblioteca.persistencia.vector.PerfilVectorStore;
 import com.biblioteca.persistencia.vector.VectorUtils;
@@ -21,19 +25,27 @@ import com.biblioteca.persistencia.vector.VectorUtils;
  * Se guarda en la tabla perfil_vector_usuario (pgvector).
  */
 @Service
+@RequiredArgsConstructor
 public class PerfilVectorService {
 
-    @Autowired
-    private ReservaLibroRepository reservaRepository;
+    private final ReservaLibroRepository reservaRepository;
 
-    @Autowired
-    private LibroVectorStore libroVectorStore;
+    private final UserRepository userRepository;
 
-    @Autowired
-    private PerfilVectorStore perfilVectorStore;
+    private final LibroVectorStore libroVectorStore;
 
-    /** Recalcula y guarda el perfil vectorial del usuario a partir de sus reservas. */
-    public void actualizarPerfil(User usuario) {
+    private final PerfilVectorStore perfilVectorStore;
+
+    /**
+     * Recalcula y guarda el perfil vectorial del usuario a partir de sus reservas,
+     * en una transacción propia (se llama después de confirmar la reserva o devolución).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void actualizarPerfil(Long usuarioId) {
+        userRepository.findById(usuarioId).ifPresent(this::recalcular);
+    }
+
+    private void recalcular(User usuario) {
         List<Reserva> reservas = reservaRepository.findByUser(usuario);
         Set<Long> libroIds = new LinkedHashSet<>();
         for (Reserva reserva : reservas) {
